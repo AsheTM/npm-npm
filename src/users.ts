@@ -5,7 +5,7 @@ import type { NpmApiOptions } from './options.ts';
 import { getRegistryUrl } from './options.ts';
 import { requestJson } from './request.ts';
 import { MAX_SEARCH_SIZE, searchPackages } from './search.ts';
-import type { SearchResult } from './search.types.ts';
+import type { SearchPackage, SearchResult } from './search.types.ts';
 
 // An npm username or org name: not empty, URL-safe, no `/`
 const isValidAccountName: (name: string) => boolean = (name) =>
@@ -26,23 +26,34 @@ const toSortedNames: (raw: Record<string, unknown>, url: string) => string[] = (
   return Object.keys(raw).sort();
 };
 
-// Every page of `maintainer:{username}`, keeping the packages that really list this maintainer
-const searchMaintainerPackages: (username: string, options?: NpmApiOptions) => Promise<string[]> = async (username, options) => {
-  const names: Set<string> = new Set();
+// Every page of `maintainer:{username}`, keeping the packages that really list this maintainer, sorted by name
+const searchMaintainerPackages: (username: string, options?: NpmApiOptions) => Promise<SearchPackage[]> = async (username, options) => {
+  const packages: Map<string, SearchPackage> = new Map();
 
   for (let from: number = 0; ; from += MAX_SEARCH_SIZE) {
     const page: SearchResult = await searchPackages({ maintainer: username }, { ...options, size: MAX_SEARCH_SIZE, from });
 
     for (const { package: pkg } of page.objects) {
       if (pkg.maintainers.some((maintainer) => maintainer.username === username)) {
-        names.add(pkg.name);
+        packages.set(pkg.name, pkg);
       }
     }
 
     if (page.objects.length < MAX_SEARCH_SIZE || from + MAX_SEARCH_SIZE >= page.total) {
-      return [...names].sort();
+      return [...packages.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     }
   }
+};
+
+// A user's packages with their latest version, description, links... from the search (server and browser).
+// The search index can lag a few minutes behind a new publish.
+export const getUserPackagesDetails: (username: string, options?: NpmApiOptions) => Promise<SearchPackage[]> = async (
+  username,
+  options,
+) => {
+  assertAccountName(username, 'username');
+
+  return searchMaintainerPackages(username, options);
 };
 
 // The sorted names of a user's packages.
@@ -51,7 +62,7 @@ export const getUserPackages: (username: string, options?: NpmApiOptions) => Pro
   assertAccountName(username, 'username');
 
   if (!isServer()) {
-    return searchMaintainerPackages(username, options);
+    return (await searchMaintainerPackages(username, options)).map((pkg) => pkg.name);
   }
 
   const url: string = `${getRegistryUrl(options)}/-/user/${username}/package`;

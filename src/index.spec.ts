@@ -24,6 +24,7 @@ describe('index', () => {
       'getPeerDependencies',
       'getTypesInfo',
       'getUserPackages',
+      'getUserPackagesDetails',
       'getVersion',
       'isDeprecated',
       'isDownloadPeriod',
