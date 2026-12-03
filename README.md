@@ -30,6 +30,7 @@ import {
   getPeerDependencies,
   getTypesInfo,
   getUserPackages,
+  getUserPackagesDetails,
   getVersion,
   isDeprecated,
   isValidPackageName,
@@ -185,18 +186,23 @@ await getTypesInfo('express'); // { source: 'definitely-typed', typesPackage: '@
 | Function                               | Returns                                                                  |
 |----------------------------------------|--------------------------------------------------------------------------|
 | `getUserPackages(username, options?)`  | `string[]`: the names of the user's packages, sorted.                    |
+| `getUserPackagesDetails(username, options?)` | `SearchPackage[]`: the user's packages with `version`, `description`, `keywords`, `license`, `date`, `links`, `publisher`, `maintainers`, sorted by name. |
 | `getOrgPackages(org, options?)`        | `string[]`: the names of the packages the organization has access to, sorted. `org` may start with `@`. |
 
 ```ts
-import { getOrgPackages, getUserPackages } from '@ashetm/npm';
+import { getOrgPackages, getUserPackages, getUserPackagesDetails } from '@ashetm/npm';
 
 await getUserPackages('ashetm'); // ['@ashetm/npm', '@ashetm/platform', '@ashetm/types', ...]
+const details = await getUserPackagesDetails('ashetm');
+details.map((pkg) => `${pkg.name}@${pkg.version}: ${pkg.description ?? ''}`);
+
 await getOrgPackages('@angular'); // ['@angular/core', '@angular/router', 'angular-in-memory-web-api', ...]
 ```
 
 The registry endpoints behind them (`/-/user/{username}/package` and `/-/org/{org}/package`) send no CORS header, so browsers can't call them:
 
 - **`getUserPackages`**: on the server it calls `/-/user/{username}/package`, which returns the complete list in one request. In a browser or a web worker it uses the search (`maintainer:{username}`) instead, reading every page of 250. The search index can lag a few minutes behind a new package. An unknown user throws `'not-found'` on the server and returns `[]` in a browser.
+- **`getUserPackagesDetails`**: always uses the search (`maintainer:{username}`, every page of 250), on the server and in a browser. A brand-new package can be missing or show an older version for a few minutes. An unknown user returns `[]`.
 - **`getOrgPackages`**: server only. In a browser the request fails with `'network'`. The list contains every package the organization has access to, not only its scope (`@angular` also lists `angular-in-memory-web-api`). An unknown organization throws `'not-found'`.
 
 A username or organization name that isn't URL-safe throws `'invalid-name'` without a request.

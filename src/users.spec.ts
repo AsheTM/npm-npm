@@ -5,7 +5,8 @@ import { NpmApiError } from './error.ts';
 import { fakeFetch, jsonResponse } from './testing/fetch.ts';
 import type { FakeFetch } from './testing/fetch.ts';
 import { stubGlobal } from './testing/global.ts';
-import { getOrgPackages, getUserPackages } from './users.ts';
+import { getOrgPackages, getUserPackages, getUserPackagesDetails } from './users.ts';
+import type { SearchPackage } from './search.types.ts';
 
 const hasCode: (code: string) => (error: unknown) => boolean = (code) => (error) => error instanceof NpmApiError && error.code === code;
 
@@ -196,5 +197,68 @@ describe('getOrgPackages', () => {
     // THEN
     await assert.rejects(promise, hasCode('network'));
     assert.equal(fake.calls[0]?.url, 'https://registry.npmjs.org/-/org/angular/package');
+  });
+});
+
+describe('getUserPackagesDetails', () => {
+  it('should return the packages of this maintainer with details, sorted, on the server too', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() =>
+      jsonResponse({
+        objects: [searchObject('vuegc', ['ashetm']), searchObject('@ashetm/npm', ['ashetm']), searchObject('other', ['jane'])],
+        total: 3,
+        time: '',
+      }),
+    );
+
+    // WHEN
+    const result: SearchPackage[] = await getUserPackagesDetails('ashetm', { fetch: fake.fetch });
+
+    // THEN
+    assert.equal(new URL(fake.calls[0]!.url).searchParams.get('text'), 'maintainer:ashetm');
+    assert.deepEqual(
+      result.map((pkg) => `${pkg.name}@${pkg.version}`),
+      ['@ashetm/npm@1.0.0', 'vuegc@1.0.0'],
+    );
+  });
+
+  it('should read every page of 250', async () => {
+    // GIVEN
+    const all: Record<string, unknown>[] = Array.from({ length: 300 }, (_, index) => searchObject(`pkg-${index}`, ['jane']));
+    const fake: FakeFetch = fakeFetch((url) => {
+      const from: number = Number(new URL(url).searchParams.get('from'));
+
+      return jsonResponse({ objects: all.slice(from, from + 250), total: 300, time: '' });
+    });
+
+    // WHEN
+    const result: SearchPackage[] = await getUserPackagesDetails('jane', { fetch: fake.fetch });
+
+    // THEN
+    assert.equal(fake.calls.length, 2);
+    assert.equal(result.length, 300);
+  });
+
+  it('should return an empty array for an unknown user', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() => jsonResponse({ objects: [], total: 0, time: '' }));
+
+    // WHEN
+    const result: SearchPackage[] = await getUserPackagesDetails('nobody-zzq', { fetch: fake.fetch });
+
+    // THEN
+    assert.deepEqual(result, []);
+  });
+
+  it('should throw `invalid-name` without any request', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() => jsonResponse({}));
+
+    // WHEN
+    const promise: Promise<SearchPackage[]> = getUserPackagesDetails('a/b', { fetch: fake.fetch });
+
+    // THEN
+    await assert.rejects(promise, hasCode('invalid-name'));
+    assert.equal(fake.calls.length, 0);
   });
 });

@@ -13,7 +13,7 @@ import type { AbbreviatedPackument, DistTags, PackageVersion, Packument } from '
 import { getAbbreviatedPackage, getDistTags, getLatestVersion, getPackage, getVersion } from './packages.ts';
 import { searchPackages } from './search.ts';
 import type { SearchResult } from './search.types.ts';
-import { getOrgPackages, getUserPackages } from './users.ts';
+import { getOrgPackages, getUserPackages, getUserPackagesDetails } from './users.ts';
 
 const SEMVER: RegExp = /^\d+\.\d+\.\d+/;
 
@@ -211,6 +211,19 @@ describe('registry (live)', () => {
     assert.ok(result.includes('@ashetm/platform'));
     assert.ok(result.includes('@ashetm/npm'));
     assert.deepEqual(result, [...result].sort());
+  });
+
+  it('should list the packages of a user with details', async () => {
+    // GIVEN
+    const username: string = 'ashetm';
+
+    // WHEN
+    const result: Awaited<ReturnType<typeof getUserPackagesDetails>> = await getUserPackagesDetails(username);
+
+    // THEN
+    const platform: { version: string; description?: string } | undefined = result.find((pkg) => pkg.name === '@ashetm/platform');
+    assert.match(platform?.version ?? '', /^\d+\.\d+\.\d+/);
+    assert.ok(platform?.description);
   });
 
   it('should list the packages of an organization', async () => {
