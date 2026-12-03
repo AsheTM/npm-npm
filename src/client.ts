@@ -8,8 +8,8 @@ import type { NpmApiOptions } from './options.ts';
 import type { AbbreviatedPackument, DistTags, PackageVersion, Packument } from './package.types.ts';
 import { getAbbreviatedPackage, getDistTags, getLatestVersion, getPackage, getVersion } from './packages.ts';
 import { searchPackages } from './search.ts';
-import type { SearchOptions, SearchQuery, SearchResult } from './search.types.ts';
-import { getOrgPackages, getUserPackages } from './users.ts';
+import type { SearchOptions, SearchPackage, SearchQuery, SearchResult } from './search.types.ts';
+import { getOrgPackages, getUserPackages, getUserPackagesDetails } from './users.ts';
 
 // `createNpmClient` options: the defaults for every call, plus the client's cache
 export interface NpmClientOptions extends NpmApiOptions {
@@ -39,6 +39,7 @@ export interface NpmClient {
   getPeerDependencies(name: string, versionOrTag?: string, options?: NpmApiOptions): Promise<Record<string, PeerDependency>>;
   getTypesInfo(name: string, versionOrTag?: string, options?: NpmApiOptions): Promise<TypesInfo>;
   getUserPackages(username: string, options?: NpmApiOptions): Promise<string[]>;
+  getUserPackagesDetails(username: string, options?: NpmApiOptions): Promise<SearchPackage[]>;
   getOrgPackages(org: string, options?: NpmApiOptions): Promise<string[]>;
 }
 
@@ -94,6 +95,7 @@ export const createNpmClient: (defaults?: NpmClientOptions) => NpmClient = (defa
     getPeerDependencies: (name, versionOrTag, options) => getPeerDependencies(name, versionOrTag, withDefaults(options)),
     getTypesInfo: (name, versionOrTag, options) => getTypesInfo(name, versionOrTag, withDefaults(options)),
     getUserPackages: (username, options) => getUserPackages(username, withDefaults(options)),
+    getUserPackagesDetails: (username, options) => getUserPackagesDetails(username, withDefaults(options)),
     getOrgPackages: (org, options) => getOrgPackages(org, withDefaults(options)),
   };
 };

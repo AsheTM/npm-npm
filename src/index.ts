@@ -45,4 +45,4 @@ export type {
   SearchScore,
   SearchUser,
 } from './search.types.ts';
-export { getOrgPackages, getUserPackages } from './users.ts';
+export { getOrgPackages, getUserPackages, getUserPackagesDetails } from './users.ts';
