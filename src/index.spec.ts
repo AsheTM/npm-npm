@@ -26,6 +26,7 @@ describe('index', () => {
       'getUserPackages',
       'getUserPackagesDetails',
       'getVersion',
+      'getVersionHistory',
       'isDeprecated',
       'isDownloadPeriod',
       'isValidPackageName',

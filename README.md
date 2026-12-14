@@ -32,6 +32,7 @@ import {
   getUserPackages,
   getUserPackagesDetails,
   getVersion,
+  getVersionHistory,
   isDeprecated,
   isValidPackageName,
   NpmApiError,
@@ -180,6 +181,20 @@ await getTypesInfo('express'); // { source: 'definitely-typed', typesPackage: '@
 
 - `getPeerDependencies` merges `peerDependencies` with `peerDependenciesMeta`. A peer listed only in `peerDependenciesMeta` is optional with range `'*'`, as npm treats it.
 - `getTypesInfo` returns `'bundled'` when the version declares its types: `types`, `typings`, or a `types` condition or `.d.ts` file in `exports`. Otherwise it looks for `@types/{name}` (`@types/scope__name` for `@scope/name`, see `toTypesPackageName`) and returns `'definitely-typed'`. A deprecated `@types` stub doesn't count. If neither applies, it returns `'none'`. A package that ships an `index.d.ts` without declaring it isn't detected: that would need the tarball.
+
+### Version history
+
+`getVersionHistory(name, options?)` returns every version with its publish date, newest first, from one request (the full package document).
+
+```ts
+import { getVersionHistory } from '@ashetm/npm';
+
+await getVersionHistory('@ashetm/npm');
+// [{ version: '1.8.0', date: '2026-12-03T…' }, { version: '1.7.0', date: '2026-11-25T…' }, ...]
+```
+
+- Each entry is a `VersionHistoryEntry`: `{ version, date, deprecated? }`. `deprecated` holds the message of a deprecated version.
+- Versions without a publish date in `time` are skipped.
 
 ### User and organization packages
 

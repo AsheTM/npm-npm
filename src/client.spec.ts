@@ -123,6 +123,19 @@ describe('createNpmClient', () => {
     assert.equal(fake.calls[0]?.url, `${MIRROR}/react/latest`);
   });
 
+  it('should get the version history with the defaults', async () => {
+    // GIVEN
+    const fake: FakeFetch = registryFetch();
+    const client: NpmClient = createNpmClient({ fetch: fake.fetch, registry: MIRROR });
+
+    // WHEN
+    const result: string[] = (await client.getVersionHistory('react')).map((entry) => entry.version);
+
+    // THEN
+    assert.deepEqual(result, ['2.0.0-rc.0', '1.1.0', '1.0.0']);
+    assert.equal(fake.calls[0]?.url, `${MIRROR}/react`);
+  });
+
   it('should retry with the default `retry` option', async () => {
     // GIVEN
     let count: number = 0;

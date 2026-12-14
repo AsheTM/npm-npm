@@ -13,8 +13,8 @@ export type {
 } from './downloads.types.ts';
 export { NpmApiError } from './error.ts';
 export type { NpmApiErrorCode, NpmApiErrorInit } from './error.ts';
-export { getPeerDependencies, getTypesInfo, isDeprecated, toTypesPackageName } from './helpers.ts';
-export type { PeerDependency, TypesInfo, TypesSource } from './helpers.ts';
+export { getPeerDependencies, getTypesInfo, getVersionHistory, isDeprecated, toTypesPackageName } from './helpers.ts';
+export type { PeerDependency, TypesInfo, TypesSource, VersionHistoryEntry } from './helpers.ts';
 export { isValidPackageName } from './name.ts';
 export { DEFAULT_DOWNLOADS_API, DEFAULT_REGISTRY } from './options.ts';
 export type { NpmApiOptions, RetryOptions } from './options.ts';
