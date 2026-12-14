@@ -2,8 +2,8 @@ import type { JsonValue } from '@ashetm/types';
 
 import { NpmApiError } from './error.ts';
 import type { NpmApiOptions } from './options.ts';
-import type { PackageVersion } from './package.types.ts';
-import { getVersion } from './packages.ts';
+import type { PackageVersion, Packument } from './package.types.ts';
+import { getPackage, getVersion } from './packages.ts';
 
 // One peer dependency: its version range and whether it is optional (`peerDependenciesMeta`)
 export interface PeerDependency {
@@ -117,3 +117,26 @@ export const getTypesInfo: (name: string, versionOrTag?: string, options?: NpmAp
 
   return { source: 'none' };
 };
+
+// One published version and its publish date (ISO string)
+export interface VersionHistoryEntry {
+  version: string;
+  date: string;
+  // Deprecation message, when the version is deprecated
+  deprecated?: string;
+}
+
+// Versions of a packument with their publish dates, newest first; versions without a date are skipped
+export const toVersionHistory: (packument: Packument) => VersionHistoryEntry[] = (packument) =>
+  Object.values(packument.versions)
+    .flatMap((version): VersionHistoryEntry[] => {
+      const date: string | undefined = packument.time[version.version];
+      const deprecated: string | undefined = nonEmpty(version.deprecated);
+
+      return date === undefined ? [] : [{ version: version.version, date, ...(deprecated === undefined ? {} : { deprecated }) }];
+    })
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+
+// Every version with its publish date, newest first (one request)
+export const getVersionHistory: (name: string, options?: NpmApiOptions) => Promise<VersionHistoryEntry[]> = async (name, options) =>
+  toVersionHistory(await getPackage(name, options));

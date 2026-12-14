@@ -2,8 +2,8 @@ import { CACHE, resolveCache } from './cache.ts';
 import type { CacheOptions, ResponseCache } from './cache.ts';
 import { getDownloads, getDownloadsBulk, getDownloadsRange } from './downloads.ts';
 import type { DownloadPeriod, DownloadsPoint, DownloadsRange } from './downloads.types.ts';
-import { getPeerDependencies, getTypesInfo, isDeprecated } from './helpers.ts';
-import type { PeerDependency, TypesInfo } from './helpers.ts';
+import { getPeerDependencies, getTypesInfo, getVersionHistory, isDeprecated } from './helpers.ts';
+import type { PeerDependency, TypesInfo, VersionHistoryEntry } from './helpers.ts';
 import type { NpmApiOptions } from './options.ts';
 import type { AbbreviatedPackument, DistTags, PackageVersion, Packument } from './package.types.ts';
 import { getAbbreviatedPackage, getDistTags, getLatestVersion, getPackage, getVersion } from './packages.ts';
@@ -38,6 +38,7 @@ export interface NpmClient {
   isDeprecated(name: string, versionOrTag?: string, options?: NpmApiOptions): Promise<boolean>;
   getPeerDependencies(name: string, versionOrTag?: string, options?: NpmApiOptions): Promise<Record<string, PeerDependency>>;
   getTypesInfo(name: string, versionOrTag?: string, options?: NpmApiOptions): Promise<TypesInfo>;
+  getVersionHistory(name: string, options?: NpmApiOptions): Promise<VersionHistoryEntry[]>;
   getUserPackages(username: string, options?: NpmApiOptions): Promise<string[]>;
   getUserPackagesDetails(username: string, options?: NpmApiOptions): Promise<SearchPackage[]>;
   getOrgPackages(org: string, options?: NpmApiOptions): Promise<string[]>;
@@ -94,6 +95,7 @@ export const createNpmClient: (defaults?: NpmClientOptions) => NpmClient = (defa
     isDeprecated: (name, versionOrTag, options) => isDeprecated(name, versionOrTag, withDefaults(options)),
     getPeerDependencies: (name, versionOrTag, options) => getPeerDependencies(name, versionOrTag, withDefaults(options)),
     getTypesInfo: (name, versionOrTag, options) => getTypesInfo(name, versionOrTag, withDefaults(options)),
+    getVersionHistory: (name, options) => getVersionHistory(name, withDefaults(options)),
     getUserPackages: (username, options) => getUserPackages(username, withDefaults(options)),
     getUserPackagesDetails: (username, options) => getUserPackagesDetails(username, withDefaults(options)),
     getOrgPackages: (org, options) => getOrgPackages(org, withDefaults(options)),

@@ -2,12 +2,20 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { NpmApiError } from './error.ts';
-import { getPeerDependencies, getTypesInfo, hasBundledTypes, isDeprecated, toPeerDependencies, toTypesPackageName } from './helpers.ts';
-import type { PeerDependency, TypesInfo } from './helpers.ts';
+import {
+  getPeerDependencies,
+  getTypesInfo,
+  getVersionHistory,
+  hasBundledTypes,
+  isDeprecated,
+  toPeerDependencies,
+  toTypesPackageName,
+} from './helpers.ts';
+import type { PeerDependency, TypesInfo, VersionHistoryEntry } from './helpers.ts';
 import type { PackageVersion } from './package.types.ts';
 import { fakeFetch, jsonResponse } from './testing/fetch.ts';
 import type { FakeFetch } from './testing/fetch.ts';
-import { versionDocument } from './testing/fixtures.ts';
+import { packumentDocument, versionDocument } from './testing/fixtures.ts';
 
 const hasCode: (code: string) => (error: unknown) => boolean = (code) => (error) => error instanceof NpmApiError && error.code === code;
 
@@ -268,5 +276,77 @@ describe('getTypesInfo', () => {
 
     // THEN
     await assert.rejects(promise, hasCode('http'));
+  });
+});
+
+describe('getVersionHistory', () => {
+  it('should return each version with its date, newest first', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() => jsonResponse(packumentDocument('@angular/core')));
+
+    // WHEN
+    const result: VersionHistoryEntry[] = await getVersionHistory('@angular/core', { fetch: fake.fetch });
+
+    // THEN
+    assert.deepEqual(result, [
+      { version: '2.0.0-rc.0', date: '2026-03-01T00:00:00.000Z' },
+      { version: '1.1.0', date: '2026-02-01T00:00:00.000Z' },
+      { version: '1.0.0', date: '2026-01-01T00:00:00.000Z' },
+    ]);
+    assert.equal(fake.calls.length, 1);
+    assert.equal(fake.calls[0]?.url, 'https://registry.npmjs.org/@angular%2Fcore');
+  });
+
+  it('should keep deprecation messages, ignore empty ones, and skip versions without a date', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() =>
+      jsonResponse(
+        packumentDocument('react', {
+          versions: {
+            '1.0.0': versionDocument('react', '1.0.0', { deprecated: 'use 1.1.0' }),
+            '1.1.0': versionDocument('react', '1.1.0', { deprecated: '' }),
+            '1.2.0': versionDocument('react', '1.2.0'),
+          },
+          time: {
+            created: '2026-01-01T00:00:00.000Z',
+            modified: '2026-02-01T00:00:00.000Z',
+            '1.0.0': '2026-01-01T00:00:00.000Z',
+            '1.1.0': '2026-02-01T00:00:00.000Z',
+          },
+        }),
+      ),
+    );
+
+    // WHEN
+    const result: VersionHistoryEntry[] = await getVersionHistory('react', { fetch: fake.fetch });
+
+    // THEN
+    assert.deepEqual(result, [
+      { version: '1.1.0', date: '2026-02-01T00:00:00.000Z' },
+      { version: '1.0.0', date: '2026-01-01T00:00:00.000Z', deprecated: 'use 1.1.0' },
+    ]);
+  });
+
+  it('should throw `not-found` for an unknown package', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() => jsonResponse({ error: 'Not found' }, { status: 404 }));
+
+    // WHEN
+    const promise: Promise<VersionHistoryEntry[]> = getVersionHistory('nope-nope', { fetch: fake.fetch });
+
+    // THEN
+    await assert.rejects(promise, hasCode('not-found'));
+  });
+
+  it('should throw `invalid-name` before any request', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() => jsonResponse({}));
+
+    // WHEN
+    const promise: Promise<VersionHistoryEntry[]> = getVersionHistory('Bad Name', { fetch: fake.fetch });
+
+    // THEN
+    await assert.rejects(promise, hasCode('invalid-name'));
+    assert.equal(fake.calls.length, 0);
   });
 });
