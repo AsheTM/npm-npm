@@ -1,4 +1,5 @@
-export { toDownloadDate, toDownloadPeriod } from './download-period.ts';
+export { groupDownloads, toDownloadDate, toDownloadPeriod } from './download-period.ts';
+export type { DownloadsGrouping, GroupedDownloads } from './download-period.ts';
 export type { CacheOptions } from './cache.ts';
 export { createNpmClient } from './client.ts';
 export type { NpmClient, NpmClientOptions } from './client.ts';

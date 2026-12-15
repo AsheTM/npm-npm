@@ -1,4 +1,4 @@
-import type { DownloadDate } from './downloads.types.ts';
+import type { DailyDownloads, DownloadDate, DownloadsRange } from './downloads.types.ts';
 
 const pad: (value: number, length: number) => string = (value, length) => String(value).padStart(length, '0');
 
@@ -28,4 +28,47 @@ export const toDownloadPeriod: (start: Date, end?: Date) => `${DownloadDate}:${D
   }
 
   return `${from}:${to}`;
+};
+
+// How `groupDownloads` buckets the days: ISO weeks (Monday to Sunday, UTC) or calendar months
+export type DownloadsGrouping = 'week' | 'month';
+
+// Total downloads of one week or month; `start` / `end` are the first and last days of the range inside it
+export interface GroupedDownloads {
+  start: string;
+  end: string;
+  downloads: number;
+}
+
+// The first day of the week or month that contains `day` (`YYYY-MM-DD`)
+const bucketOf: (day: string, by: DownloadsGrouping) => string = (day, by) => {
+  if (by === 'month') {
+    return `${day.slice(0, 7)}-01`;
+  }
+
+  const date: Date = new Date(`${day}T00:00:00.000Z`);
+  // getUTCDay: Sunday = 0, so Monday is 6 days back from Sunday
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+
+  return toDownloadDate(date);
+};
+
+// Daily downloads summed by week or month, oldest first (no request)
+export const groupDownloads: (range: DownloadsRange, by: DownloadsGrouping) => GroupedDownloads[] = (range, by) => {
+  const groups: Map<string, GroupedDownloads> = new Map();
+  const days: DailyDownloads[] = [...range.downloads].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+
+  for (const { day, downloads } of days) {
+    const key: string = bucketOf(day, by);
+    const group: GroupedDownloads | undefined = groups.get(key);
+
+    if (group) {
+      group.end = day;
+      group.downloads += downloads;
+    } else {
+      groups.set(key, { start: day, end: day, downloads });
+    }
+  }
+
+  return [...groups.values()];
 };
