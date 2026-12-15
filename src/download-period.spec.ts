@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { toDownloadDate, toDownloadPeriod } from './download-period.ts';
+import { groupDownloads, toDownloadDate, toDownloadPeriod } from './download-period.ts';
+import type { GroupedDownloads } from './download-period.ts';
+import type { DownloadsRange } from './downloads.types.ts';
+
+// A downloads range with `downloads` per day, from `start` (UTC)
+const rangeOf: (start: string, perDay: number[]) => DownloadsRange = (start, perDay) => {
+  const first: number = Date.parse(`${start}T00:00:00.000Z`);
+  const downloads: DownloadsRange['downloads'] = perDay.map((count, index) => ({
+    day: toDownloadDate(new Date(first + index * 86_400_000)),
+    downloads: count,
+  }));
+
+  return { downloads, start, end: downloads[downloads.length - 1]?.day ?? start, package: 'react' };
+};
 
 describe('toDownloadDate', () => {
   it('should format a date as YYYY-MM-DD', () => {
@@ -97,5 +110,81 @@ describe('toDownloadPeriod', () => {
 
     // THEN
     assert.throws(run, RangeError);
+  });
+});
+
+describe('groupDownloads', () => {
+  it('should sum by ISO week (Monday to Sunday), with partial weeks at the edges', () => {
+    // GIVEN 2026-12-02 is a Wednesday: Wed..Sun, a full week, then Mon..Tue
+    const range: DownloadsRange = rangeOf('2026-12-02', [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3]);
+
+    // WHEN
+    const result: GroupedDownloads[] = groupDownloads(range, 'week');
+
+    // THEN
+    assert.deepEqual(result, [
+      { start: '2026-12-02', end: '2026-12-06', downloads: 5 },
+      { start: '2026-12-07', end: '2026-12-13', downloads: 14 },
+      { start: '2026-12-14', end: '2026-12-15', downloads: 6 },
+    ]);
+  });
+
+  it('should put a week across two years in one group', () => {
+    // GIVEN 2026-12-28 is a Monday
+    const range: DownloadsRange = rangeOf('2026-12-28', [1, 1, 1, 1, 1, 1, 1]);
+
+    // WHEN
+    const result: GroupedDownloads[] = groupDownloads(range, 'week');
+
+    // THEN
+    assert.deepEqual(result, [{ start: '2026-12-28', end: '2027-01-03', downloads: 7 }]);
+  });
+
+  it('should sum by calendar month', () => {
+    // GIVEN Jan 30 to Mar 2, 2026 (February has 28 days)
+    const range: DownloadsRange = rangeOf('2026-01-30', Array.from({ length: 32 }, () => 1));
+
+    // WHEN
+    const result: GroupedDownloads[] = groupDownloads(range, 'month');
+
+    // THEN
+    assert.deepEqual(result, [
+      { start: '2026-01-30', end: '2026-01-31', downloads: 2 },
+      { start: '2026-02-01', end: '2026-02-28', downloads: 28 },
+      { start: '2026-03-01', end: '2026-03-02', downloads: 2 },
+    ]);
+  });
+
+  it('should sort unordered days', () => {
+    // GIVEN
+    const range: DownloadsRange = {
+      downloads: [
+        { day: '2026-02-01', downloads: 5 },
+        { day: '2026-01-31', downloads: 3 },
+      ],
+      start: '2026-01-31',
+      end: '2026-02-01',
+      package: 'react',
+    };
+
+    // WHEN
+    const result: GroupedDownloads[] = groupDownloads(range, 'month');
+
+    // THEN
+    assert.deepEqual(result, [
+      { start: '2026-01-31', end: '2026-01-31', downloads: 3 },
+      { start: '2026-02-01', end: '2026-02-01', downloads: 5 },
+    ]);
+  });
+
+  it('should return an empty list for an empty range', () => {
+    // GIVEN
+    const range: DownloadsRange = { downloads: [], start: '2026-01-01', end: '2026-01-01', package: 'react' };
+
+    // WHEN
+    const result: GroupedDownloads[] = groupDownloads(range, 'week');
+
+    // THEN
+    assert.deepEqual(result, []);
   });
 });
