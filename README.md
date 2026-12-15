@@ -33,6 +33,7 @@ import {
   getUserPackagesDetails,
   getVersion,
   getVersionHistory,
+  groupDownloads,
   isDeprecated,
   isValidPackageName,
   NpmApiError,
@@ -133,6 +134,22 @@ console.log(january.downloads.map(({ day, downloads }) => `${day}: ${downloads}`
 ```
 
 A bad period throws an `NpmApiError` with code `'invalid-name'` without a request (`isDownloadPeriod(value)` checks it). An unknown package throws `'not-found'`.
+
+### Weekly and monthly downloads
+
+`groupDownloads(range, by)` sums the days of a `getDownloadsRange()` result by `'week'` (ISO weeks, Monday to Sunday, UTC) or `'month'`. It makes no request.
+
+```ts
+import { getDownloadsRange, groupDownloads } from '@ashetm/npm';
+
+const range = await getDownloadsRange('@ashetm/npm', 'last-month');
+
+groupDownloads(range, 'week');
+// [{ start: '2026-11-16', end: '2026-11-22', downloads: 120 }, ...]
+```
+
+- Each group is a `GroupedDownloads`: `{ start, end, downloads }`, oldest first.
+- `start` and `end` are the first and last days of the range inside the group, so the first and last weeks or months can be partial.
 
 ### Bulk downloads
 
