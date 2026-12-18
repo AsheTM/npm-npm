@@ -9,7 +9,8 @@ import type { AbbreviatedPackument, DistTags, PackageVersion, Packument } from '
 import { getAbbreviatedPackage, getDistTags, getLatestVersion, getPackage, getVersion } from './packages.ts';
 import { searchPackages } from './search.ts';
 import type { SearchOptions, SearchPackage, SearchQuery, SearchResult } from './search.types.ts';
-import { getOrgPackages, getUserPackages, getUserPackagesDetails } from './users.ts';
+import { getOrgPackages, getUserDownloads, getUserPackages, getUserPackagesDetails } from './users.ts';
+import type { UserDownloads } from './users.ts';
 
 // `createNpmClient` options: the defaults for every call, plus the client's cache
 export interface NpmClientOptions extends NpmApiOptions {
@@ -42,6 +43,7 @@ export interface NpmClient {
   getUserPackages(username: string, options?: NpmApiOptions): Promise<string[]>;
   getUserPackagesDetails(username: string, options?: NpmApiOptions): Promise<SearchPackage[]>;
   getOrgPackages(org: string, options?: NpmApiOptions): Promise<string[]>;
+  getUserDownloads(username: string, period?: DownloadPeriod, options?: NpmApiOptions): Promise<UserDownloads>;
 }
 
 // Per-call options win; headers are merged (per-call headers win too)
@@ -99,5 +101,6 @@ export const createNpmClient: (defaults?: NpmClientOptions) => NpmClient = (defa
     getUserPackages: (username, options) => getUserPackages(username, withDefaults(options)),
     getUserPackagesDetails: (username, options) => getUserPackagesDetails(username, withDefaults(options)),
     getOrgPackages: (org, options) => getOrgPackages(org, withDefaults(options)),
+    getUserDownloads: (username, period, options) => getUserDownloads(username, period, withDefaults(options)),
   };
 };
