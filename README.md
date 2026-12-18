@@ -29,6 +29,7 @@ import {
   getPackage,
   getPeerDependencies,
   getTypesInfo,
+  getUserDownloads,
   getUserPackages,
   getUserPackagesDetails,
   getVersion,
@@ -238,6 +239,21 @@ The registry endpoints behind them (`/-/user/{username}/package` and `/-/org/{or
 - **`getOrgPackages`**: server only. In a browser the request fails with `'network'`. The list contains every package the organization has access to, not only its scope (`@angular` also lists `angular-in-memory-web-api`). An unknown organization throws `'not-found'`.
 
 A username or organization name that isn't URL-safe throws `'invalid-name'` without a request.
+
+### User downloads
+
+`getUserDownloads(username, period?, options?)` returns a user's total downloads over a period (default `'last-week'`) and each package's count, most downloaded first.
+
+```ts
+import { getUserDownloads } from '@ashetm/npm';
+
+await getUserDownloads('ashetm', 'last-month');
+// { total: 2026, packages: [{ name: '@ashetm/npm', downloads: 1200 }, { name: '@ashetm/types', downloads: 500 }, ...] }
+```
+
+- It calls `getUserPackages` then `getDownloadsBulk`: one request for up to 128 unscoped packages, and one request per scoped package.
+- A package without download data (too new, for example) counts `0`.
+- Same rules as `getUserPackages`: an unknown user throws `'not-found'` on the server; in a browser the package list comes from the search.
 
 ### Package names
 

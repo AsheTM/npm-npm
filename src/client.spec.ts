@@ -136,6 +136,26 @@ describe('createNpmClient', () => {
     assert.equal(fake.calls[0]?.url, `${MIRROR}/react`);
   });
 
+  it('should get user downloads with the defaults', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch((url) =>
+      url.includes('/-/user/')
+        ? jsonResponse({ react: 'write' })
+        : jsonResponse({ downloads: 7, start: '2026-12-10', end: '2026-12-16', package: 'react' }),
+    );
+    const client: NpmClient = createNpmClient({ fetch: fake.fetch, registry: MIRROR, downloadsApi: 'https://downloads.example.com' });
+
+    // WHEN
+    const result: number = (await client.getUserDownloads('jane')).total;
+
+    // THEN
+    assert.equal(result, 7);
+    assert.deepEqual(
+      fake.calls.map((call) => call.url),
+      [`${MIRROR}/-/user/jane/package`, 'https://downloads.example.com/point/last-week/react'],
+    );
+  });
+
   it('should retry with the default `retry` option', async () => {
     // GIVEN
     let count: number = 0;

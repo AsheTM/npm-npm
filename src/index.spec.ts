@@ -23,6 +23,7 @@ describe('index', () => {
       'getPackage',
       'getPeerDependencies',
       'getTypesInfo',
+      'getUserDownloads',
       'getUserPackages',
       'getUserPackagesDetails',
       'getVersion',
