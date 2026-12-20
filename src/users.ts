@@ -1,5 +1,7 @@
 import { isServer } from '@ashetm/platform';
 
+import { getDownloadsBulk } from './downloads.ts';
+import type { DownloadPeriod, DownloadsPoint } from './downloads.types.ts';
 import { NpmApiError } from './error.ts';
 import type { NpmApiOptions } from './options.ts';
 import { getRegistryUrl } from './options.ts';
@@ -81,4 +83,33 @@ export const getOrgPackages: (org: string, options?: NpmApiOptions) => Promise<s
   const url: string = `${getRegistryUrl(options)}/-/org/${name}/package`;
 
   return toSortedNames(await requestJson(url, options), url);
+};
+
+// One package of `getUserDownloads`
+export interface PackageDownloads {
+  name: string;
+  downloads: number;
+}
+
+// A user's total downloads over a period, and each package's share
+export interface UserDownloads {
+  total: number;
+  // Most downloaded first, then by name
+  packages: PackageDownloads[];
+}
+
+// Downloads of each of a user's packages over a period (default: `last-week`), most downloaded first.
+// `getUserPackages` + `getDownloadsBulk`: one request per scoped package. A package without download data counts 0.
+export const getUserDownloads: (username: string, period?: DownloadPeriod, options?: NpmApiOptions) => Promise<UserDownloads> = async (
+  username,
+  period = 'last-week',
+  options,
+) => {
+  const names: string[] = await getUserPackages(username, options);
+  const points: Record<string, DownloadsPoint | null> = await getDownloadsBulk(names, period, options);
+  const packages: PackageDownloads[] = names
+    .map((name) => ({ name, downloads: points[name]?.downloads ?? 0 }))
+    .sort((a, b) => b.downloads - a.downloads || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  return { total: packages.reduce((sum, pkg) => sum + pkg.downloads, 0), packages };
 };
