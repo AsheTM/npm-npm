@@ -1,3 +1,5 @@
+import { getCollaborators, getOrgMembers, whoami } from './auth.ts';
+import type { CollaboratorAccess, OrgRole } from './auth.ts';
 import { CACHE, resolveCache } from './cache.ts';
 import type { CacheOptions, ResponseCache } from './cache.ts';
 import { getDownloads, getDownloadsBulk, getDownloadsRange } from './downloads.ts';
@@ -44,6 +46,9 @@ export interface NpmClient {
   getUserPackagesDetails(username: string, options?: NpmApiOptions): Promise<SearchPackage[]>;
   getOrgPackages(org: string, options?: NpmApiOptions): Promise<string[]>;
   getUserDownloads(username: string, period?: DownloadPeriod, options?: NpmApiOptions): Promise<UserDownloads>;
+  whoami(options?: NpmApiOptions): Promise<string>;
+  getCollaborators(name: string, options?: NpmApiOptions): Promise<Record<string, CollaboratorAccess>>;
+  getOrgMembers(org: string, options?: NpmApiOptions): Promise<Record<string, OrgRole>>;
 }
 
 // Per-call options win; headers are merged (per-call headers win too)
@@ -102,5 +107,8 @@ export const createNpmClient: (defaults?: NpmClientOptions) => NpmClient = (defa
     getUserPackagesDetails: (username, options) => getUserPackagesDetails(username, withDefaults(options)),
     getOrgPackages: (org, options) => getOrgPackages(org, withDefaults(options)),
     getUserDownloads: (username, period, options) => getUserDownloads(username, period, withDefaults(options)),
+    whoami: (options) => whoami(withDefaults(options)),
+    getCollaborators: (name, options) => getCollaborators(name, withDefaults(options)),
+    getOrgMembers: (org, options) => getOrgMembers(org, withDefaults(options)),
   };
 };
