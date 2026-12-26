@@ -14,11 +14,13 @@ describe('index', () => {
       'NpmApiError',
       'createNpmClient',
       'getAbbreviatedPackage',
+      'getCollaborators',
       'getDistTags',
       'getDownloads',
       'getDownloadsBulk',
       'getDownloadsRange',
       'getLatestVersion',
+      'getOrgMembers',
       'getOrgPackages',
       'getPackage',
       'getPeerDependencies',
@@ -36,6 +38,7 @@ describe('index', () => {
       'toDownloadDate',
       'toDownloadPeriod',
       'toTypesPackageName',
+      'whoami',
     ];
 
     // WHEN

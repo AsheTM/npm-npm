@@ -20,11 +20,13 @@ npm install @ashetm/npm
 import {
   createNpmClient,
   getAbbreviatedPackage,
+  getCollaborators,
   getDistTags,
   getDownloads,
   getDownloadsBulk,
   getDownloadsRange,
   getLatestVersion,
+  getOrgMembers,
   getOrgPackages,
   getPackage,
   getPeerDependencies,
@@ -40,6 +42,7 @@ import {
   NpmApiError,
   searchPackages,
   toDownloadPeriod,
+  whoami,
 } from '@ashetm/npm';
 ```
 
@@ -276,6 +279,7 @@ Before any request, every function checks the name and throws an `NpmApiError` w
 | `downloadsApi` | `https://api.npmjs.org/downloads` | The downloads API base URL.                                     |
 | `headers`      | none                              | Extra request headers.                                          |
 | `retry`        | off                               | Retry after a 429: `true` or `RetryOptions` (see below).        |
+| `token`        | none                              | npm access token, sent to the registry only. Server only (see [Authentication](#authentication)). |
 
 A `User-Agent` header is only sent on the server. Browsers forbid it.
 
@@ -344,6 +348,33 @@ npm.clearCache(); // the next calls go to npm again
 - `clearCache()` empties the client's cache, for example right after you publish.
 - ETag revalidation is server only. Browsers can't send `If-None-Match` to the registry (the CORS preflight fails), but their own HTTP cache does the same thing. The downloads API sends no `etag`, so download counts are just requested again after `ttl`.
 
+### Authentication
+
+Server only. Pass an npm access token with the `token` option, per call or in `createNpmClient()`:
+
+```ts
+import { createNpmClient } from '@ashetm/npm';
+
+const npm = createNpmClient({ token: process.env.NPM_TOKEN });
+
+await npm.whoami(); // 'ashetm'
+await npm.getCollaborators('@ashetm/npm'); // { ashetm: 'read-write' }
+await npm.getOrgMembers('@ashetm'); // { ashetm: 'owner' }
+await npm.getPackage('@ashetm/private-lib'); // private packages too
+```
+
+| Function                              | Returns                                                                 |
+|---------------------------------------|-------------------------------------------------------------------------|
+| `whoami(options?)`                    | `string`: the username of the token (`/-/whoami`).                      |
+| `getCollaborators(name, options?)`    | `Record<string, CollaboratorAccess>`: `'read-only'` or `'read-write'` for each user. |
+| `getOrgMembers(org, options?)`        | `Record<string, OrgRole>`: `'developer'`, `'admin'` or `'owner'` for each member. `org` may start with `@`. |
+
+- The token is sent as `Authorization: Bearer …` to the registry only, never to the downloads API.
+- With a token, every existing function can read private packages.
+- In a browser, any registry call with `token` throws `'server-only'` before the request: a token in a web page can be stolen.
+- The three functions above throw `'unauthorized'` without a request when `token` is missing.
+- Responses read with a token are never kept in the `createNpmClient()` cache. The token never appears in an error message.
+
 ### Errors
 
 Every function throws an `NpmApiError` (it extends `Error`) when it cannot return the expected data:
@@ -356,6 +387,9 @@ Every function throws an `NpmApiError` (it extends `Error`) when it cannot retur
 | `'http'`             | Any other HTTP error (`status` holds the code).                          |
 | `'network'`          | `fetch` failed (offline, DNS, CORS...), or no `fetch` is available. `cause` holds the original error. |
 | `'invalid-response'` | The body is not JSON, or not the expected document.                      |
+| `'unauthorized'`     | The registry answered 401 (token missing, wrong or expired), or an authenticated function was called without `token`. |
+| `'forbidden'`        | The registry answered 403: the token is valid but not allowed.           |
+| `'server-only'`      | A call with `token` was made in a browser. No request is sent.           |
 
 The error also has `url` and `status?`. An abort is not wrapped: the `AbortError` from `fetch` is rethrown as is.
 

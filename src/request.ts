@@ -4,6 +4,7 @@ import { CACHE } from './cache.ts';
 import type { CacheEntry, ResponseCache } from './cache.ts';
 import { NpmApiError } from './error.ts';
 import type { NpmApiOptions, RetryOptions } from './options.ts';
+import { getRegistryUrl } from './options.ts';
 
 const USER_AGENT: string = '@ashetm/npm (+https://github.com/AsheTM/npm-npm)';
 
@@ -36,11 +37,20 @@ export const parseRetryAfter: (value: string | null, now?: number) => number | u
   return Number.isNaN(date) ? undefined : Math.max(0, Math.ceil((date - now) / 1000));
 };
 
-const buildHeaders: (options: NpmApiOptions | undefined, accept: string) => Record<string, string> = (options, accept) => ({
+// The token to send to `url`: only with the `token` option and only to the registry
+const tokenFor: (url: string, options?: NpmApiOptions) => string | undefined = (url, options) =>
+  options?.token && url.startsWith(`${getRegistryUrl(options)}/`) ? options.token : undefined;
+
+const buildHeaders: (options: NpmApiOptions | undefined, accept: string, token: string | undefined) => Record<string, string> = (
+  options,
+  accept,
+  token,
+) => ({
   accept,
   // Browsers forbid `User-Agent` (and it would trigger a CORS preflight): only sent on the server
   ...(isServer() ? { 'user-agent': USER_AGENT } : {}),
   ...options?.headers,
+  ...(token ? { authorization: `Bearer ${token}` } : {}),
 });
 
 // One GET of `url`: its JSON body (an object), or an `NpmApiError`; an abort is rethrown as is
@@ -57,7 +67,7 @@ const requestOnce: <T extends object>(url: string, options?: NpmApiOptions, init
     throw new NpmApiError('No `fetch` available: pass one in the options', { code: 'network', url });
   }
 
-  const headers: Record<string, string> = buildHeaders(options, init?.accept ?? 'application/json');
+  const headers: Record<string, string> = buildHeaders(options, init?.accept ?? 'application/json', tokenFor(url, options));
 
   if (init?.ifNoneMatch) {
     headers['if-none-match'] = init.ifNoneMatch;
@@ -83,6 +93,14 @@ const requestOnce: <T extends object>(url: string, options?: NpmApiOptions, init
 
   if (response.status === 304 && init?.ifNoneMatch) {
     return { notModified: true };
+  }
+
+  if (response.status === 401) {
+    throw new NpmApiError(`Unauthorized: ${url}`, { code: 'unauthorized', url, status: 401 });
+  }
+
+  if (response.status === 403) {
+    throw new NpmApiError(`Forbidden: ${url}`, { code: 'forbidden', url, status: 403 });
   }
 
   if (response.status === 404) {
@@ -257,7 +275,8 @@ const fromCache: <T extends object>(
 };
 
 // GETs `url` and returns its JSON body (an object), or throws an `NpmApiError`; an abort is rethrown as is.
-// With the `retry` option, a 429 is retried; in a client with `cache`, successful responses are reused (and revalidated by ETag).
+// With the `retry` option, a 429 is retried; in a client with `cache`, successful responses are reused (and revalidated by ETag),
+// except those read with a token.
 export const requestJson: <T extends object>(url: string, options?: NpmApiOptions, init?: RequestJsonInit) => Promise<T> = async <
   T extends object,
 >(
@@ -265,9 +284,17 @@ export const requestJson: <T extends object>(url: string, options?: NpmApiOption
   options?: NpmApiOptions,
   init?: RequestJsonInit,
 ): Promise<T> => {
+  const token: string | undefined = tokenFor(url, options);
+
+  // A token in a browser can be stolen: refuse before anything is sent
+  if (token && !isServer()) {
+    throw new NpmApiError(`A token can only be used on the server: ${url}`, { code: 'server-only', url });
+  }
+
   const cache: ResponseCache | undefined = (options as CachedOptions | undefined)?.[CACHE];
 
-  if (cache) {
+  // Responses read with a token are never cached (private data, shared cache)
+  if (cache && !token) {
     return fromCache<T>(cache, url, options, init);
   }
 

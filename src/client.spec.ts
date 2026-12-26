@@ -156,6 +156,20 @@ describe('createNpmClient', () => {
     );
   });
 
+  it('should send the default token and skip the cache for calls with a token', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() => jsonResponse({ username: 'jane' }));
+    const client: NpmClient = createNpmClient({ fetch: fake.fetch, token: 'secret', cache: true });
+
+    // WHEN
+    const results: string[] = [await client.whoami(), await client.whoami()];
+
+    // THEN
+    assert.deepEqual(results, ['jane', 'jane']);
+    assert.equal(fake.calls.length, 2);
+    assert.equal(fake.calls[0]?.headers['authorization'], 'Bearer secret');
+  });
+
   it('should retry with the default `retry` option', async () => {
     // GIVEN
     let count: number = 0;

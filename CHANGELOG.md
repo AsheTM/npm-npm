@@ -4,7 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.11.0] - Unreleased
+## [1.12.0] - Unreleased
+
+### Added
+
+- `token` option (server only): sent as `Authorization: Bearer …` to the registry only, so every function can read private packages; also as a `createNpmClient()` default ([#91](https://github.com/AsheTM/npm-npm/issues/91)).
+- `whoami()`, `getCollaborators()`, `getOrgMembers()`: authenticated calls, also on `createNpmClient()` ([#91](https://github.com/AsheTM/npm-npm/issues/91)).
+- `NpmApiError` codes `'unauthorized'` (401, or no token), `'forbidden'` (403) and `'server-only'` (a token used in a browser) ([#91](https://github.com/AsheTM/npm-npm/issues/91)).
+
+### Changed
+
+- A 401 or 403 from the registry now throws `'unauthorized'` or `'forbidden'` instead of `'http'` ([#91](https://github.com/AsheTM/npm-npm/issues/91)).
+- Responses read with a token are not kept in the `createNpmClient()` cache ([#91](https://github.com/AsheTM/npm-npm/issues/91)).
+
+## [1.11.0] - 2026-12-18
 
 ### Added
 

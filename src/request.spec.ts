@@ -173,6 +173,46 @@ describe('requestJson', () => {
     });
   });
 
+  it('should map 401 to `unauthorized` and 403 to `forbidden`', async () => {
+    // GIVEN
+    const unauthorized: FakeFetch = fakeFetch(() => jsonResponse({}, { status: 401 }));
+    const forbidden: FakeFetch = fakeFetch(() => jsonResponse({}, { status: 403 }));
+
+    // WHEN
+    const promises: Promise<object>[] = [requestJson(URL_, { fetch: unauthorized.fetch }), requestJson(URL_, { fetch: forbidden.fetch })];
+
+    // THEN
+    await rejectsWith(promises[0]!, (error) => assert.equal(error.code, 'unauthorized'));
+    await rejectsWith(promises[1]!, (error) => assert.equal(error.code, 'forbidden'));
+  });
+
+  it('should send the token to the registry only', async () => {
+    // GIVEN
+    const fake: FakeFetch = fakeFetch(() => jsonResponse({}));
+
+    // WHEN
+    await requestJson(URL_, { fetch: fake.fetch, token: 'secret' });
+    await requestJson('https://api.npmjs.org/downloads/point/last-week/react', { fetch: fake.fetch, token: 'secret' });
+
+    // THEN
+    assert.equal(fake.calls[0]?.headers['authorization'], 'Bearer secret');
+    assert.equal(fake.calls[1]?.headers['authorization'], undefined);
+  });
+
+  it('should throw `server-only` for a token in a browser, but not for the downloads API', async () => {
+    // GIVEN
+    restores.push(stubGlobal('window', {}), stubGlobal('navigator', {}));
+    const fake: FakeFetch = fakeFetch(() => jsonResponse({}));
+
+    // WHEN
+    const promise: Promise<object> = requestJson(URL_, { fetch: fake.fetch, token: 'secret' });
+    await requestJson('https://api.npmjs.org/downloads/point/last-week/react', { fetch: fake.fetch, token: 'secret' });
+
+    // THEN
+    await rejectsWith(promise, (error) => assert.equal(error.code, 'server-only'));
+    assert.equal(fake.calls.length, 1);
+  });
+
   it('should throw a `network` error when `fetch` fails', async () => {
     // GIVEN
     const failure: TypeError = new TypeError('fetch failed');
