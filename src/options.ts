@@ -22,6 +22,8 @@ export interface NpmApiOptions {
   headers?: Record<string, string>;
   // Retry after a 429; off by default, `true` uses the default `RetryOptions`
   retry?: boolean | RetryOptions;
+  // npm access token, sent as `Authorization: Bearer …` to the registry only (never to the downloads API). Server only.
+  token?: string;
 }
 
 export const DEFAULT_REGISTRY: string = 'https://registry.npmjs.org';

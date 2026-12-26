@@ -1,4 +1,16 @@
-export type NpmApiErrorCode = 'not-found' | 'rate-limited' | 'invalid-name' | 'http' | 'network' | 'invalid-response';
+export type NpmApiErrorCode =
+  | 'not-found'
+  | 'rate-limited'
+  | 'invalid-name'
+  | 'http'
+  | 'network'
+  | 'invalid-response'
+  // 401: token missing, wrong or expired
+  | 'unauthorized'
+  // 403: token valid but not allowed
+  | 'forbidden'
+  // a call with `token` made in a browser
+  | 'server-only';
 
 export interface NpmApiErrorInit {
   code: NpmApiErrorCode;

@@ -1,3 +1,5 @@
+export { getCollaborators, getOrgMembers, whoami } from './auth.ts';
+export type { CollaboratorAccess, OrgRole } from './auth.ts';
 export { groupDownloads, toDownloadDate, toDownloadPeriod } from './download-period.ts';
 export type { DownloadsGrouping, GroupedDownloads } from './download-period.ts';
 export type { CacheOptions } from './cache.ts';
